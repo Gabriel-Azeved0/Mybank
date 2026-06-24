@@ -1,0 +1,41 @@
+from repositories.parcelamento_repository import (
+    criar_parcelamento,
+    listar_parcelamentos_cliente
+)
+
+from repositories.categoria_repository import criar_categoria
+from repositories.carteira_repository import buscar_saldos_cliente
+from repositories.movimentacao_repository import listar_movimentacoes
+
+
+cliente_id = 1
+
+categoria_id = criar_categoria("Eletrônicos Junho", "despesa")
+
+print("Saldo inicial:")
+print(buscar_saldos_cliente(cliente_id))
+
+resultado = criar_parcelamento(
+    cliente_id=cliente_id,
+    categoria_id=categoria_id,
+    nome="Compra Celular",
+    descricao="Compra parcelada de celular",
+    valor_total=1200,
+    qtd_parcelas=6,
+    data_inicio="2026-06-24",
+    recorrencia=False
+)
+
+print("\nParcelamento criado:")
+print(resultado)
+
+print("\nSaldo após criar parcelamento:")
+print(buscar_saldos_cliente(cliente_id))
+
+print("\nParcelamentos do cliente:")
+for parcelamento in listar_parcelamentos_cliente(cliente_id):
+    print(parcelamento)
+
+print("\nMovimentações:")
+for movimentacao in listar_movimentacoes(cliente_id):
+    print(movimentacao)
