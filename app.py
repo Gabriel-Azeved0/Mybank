@@ -5,7 +5,7 @@ from datetime import date
 import plotly.express as px
 
 from repositories.categoria_repository import listar_categorias_por_tipo, criar_categoria, listar_categorias, atualizar_categoria, excluir_categoria, listar_movimentacoes_por_categoria
-from repositories.movimentacao_repository import inserir_movimentacao_manual, listar_movimentacoes
+from repositories.movimentacao_repository import inserir_movimentacao_manual, listar_movimentacoes, excluir_movimentacao_manual, atualizar_movimentacao_manual
 from repositories.cliente_repository import buscar_cliente_por_id, registrar_cliente, autenticar_cliente
 from repositories.carteira_repository import buscar_saldos_cliente
 from repositories.meta_repository import criar_meta, listar_metas_cliente, aportar_valor_meta, retirar_valor_meta
@@ -508,6 +508,157 @@ elif pagina == "Movimentações":
     except Exception as erro:
         st.error("Erro ao carregar movimentações.")
         st.exception(erro)
+
+    st.divider()
+    st.subheader("Alterar ou excluir movimentação manual")
+
+    movimentacoes = carregar_movimentacoes()
+
+    movimentacoes_manuais = [
+        mov for mov in movimentacoes
+        if mov[2] in ("receita", "despesa")
+    ]
+
+    if not movimentacoes_manuais:
+        st.info("Nenhuma receita ou despesa manual encontrada para alterar ou excluir.")
+
+    else:
+        opcoes_movimentacao = {
+            f"{mov[0]} - {mov[1]} | {mov[2]} | {formatar_moeda(mov[3])} | {mov[4]}": mov
+            for mov in movimentacoes_manuais
+        }
+
+        movimentacao_label = st.selectbox(
+            "Selecione a movimentação",
+            list(opcoes_movimentacao.keys())
+        )
+
+        movimentacao_selecionada = opcoes_movimentacao[movimentacao_label]
+
+        mov_id = movimentacao_selecionada[0]
+        mov_nome = movimentacao_selecionada[1]
+        mov_tipo = movimentacao_selecionada[2]
+        mov_valor = movimentacao_selecionada[3]
+        mov_data = movimentacao_selecionada[4]
+        mov_categoria_nome = movimentacao_selecionada[5]
+
+        aba_editar, aba_excluir = st.tabs(["Alterar", "Excluir"])
+
+        with aba_editar:
+            st.caption("A alteração recalcula automaticamente o saldo da carteira principal.")
+
+            tipo_editado = st.radio(
+                "Tipo",
+                ["receita", "despesa"],
+                index=0 if mov_tipo == "receita" else 1,
+                horizontal=True,
+                key=f"tipo_editado_{mov_id}"
+            )
+
+            categorias_tipo = listar_categorias_por_tipo(cliente_id, tipo_editado)
+
+            if not categorias_tipo:
+                st.warning("Cadastre uma categoria para este tipo antes de alterar a movimentação.")
+
+            else:
+                nomes_categorias = [cat[1] for cat in categorias_tipo]
+
+                try:
+                    index_categoria_atual = nomes_categorias.index(mov_categoria_nome)
+                except ValueError:
+                    index_categoria_atual = 0
+
+                categoria_editada_nome = st.selectbox(
+                    "Categoria",
+                    nomes_categorias,
+                    index=index_categoria_atual,
+                    key=f"categoria_editada_{mov_id}"
+                )
+
+                categoria_editada_id = next(
+                    cat[0] for cat in categorias_tipo
+                    if cat[1] == categoria_editada_nome
+                )
+
+                with st.form(f"form_editar_movimentacao_{mov_id}"):
+                    novo_nome = st.text_input(
+                        "Nome",
+                        value=mov_nome
+                    )
+
+                    novo_valor = st.number_input(
+                        "Valor",
+                        min_value=0.01,
+                        step=10.00,
+                        value=float(mov_valor)
+                    )
+
+                    nova_data = st.date_input(
+                        "Data",
+                        value=mov_data
+                    )
+
+                    confirmar_edicao = st.form_submit_button("Salvar alteração")
+
+                    if confirmar_edicao:
+                        try:
+                            atualizar_movimentacao_manual(
+                                cliente_id=cliente_id,
+                                movimentacao_id=mov_id,
+                                categoria_id=categoria_editada_id,
+                                valor=novo_valor,
+                                tipo=tipo_editado,
+                                nome=novo_nome,
+                                data_movimentacao=nova_data
+                            )
+
+                            st.success("Movimentação alterada com sucesso.")
+                            st.rerun()
+
+                        except ValueError as erro:
+                            st.error(str(erro))
+
+                        except Exception:
+                            st.error("Erro inesperado ao alterar movimentação.")
+
+        with aba_excluir:
+            st.warning(
+                "Ao excluir esta movimentação, o saldo da carteira principal será recalculado."
+            )
+
+            st.write("Movimentação selecionada:")
+            st.write(f"**Nome:** {mov_nome}")
+            st.write(f"**Tipo:** {mov_tipo}")
+            st.write(f"**Valor:** {formatar_moeda(mov_valor)}")
+            st.write(f"**Data:** {mov_data}")
+            st.write(f"**Categoria:** {mov_categoria_nome}")
+
+            confirmar_exclusao = st.checkbox(
+                "Confirmo que desejo excluir esta movimentação",
+                key=f"confirmar_exclusao_mov_{mov_id}"
+            )
+
+            if st.button("Excluir movimentação", key=f"btn_excluir_mov_{mov_id}"):
+                if not confirmar_exclusao:
+                    st.error("Marque a confirmação antes de excluir.")
+
+                else:
+                    try:
+                        excluir_movimentacao_manual(
+                            cliente_id=cliente_id,
+                            movimentacao_id=mov_id
+                        )
+
+                        st.success("Movimentação excluída com sucesso.")
+                        st.rerun()
+
+                    except ValueError as erro:
+                        st.error(str(erro))
+
+                    except Exception:
+                        st.error("Erro inesperado ao excluir movimentação.")
+
+    
 
 # =========================
 # METAS
@@ -2251,6 +2402,7 @@ elif pagina == "Categorias":
             else:
                 try:
                     criar_categoria(
+                        cliente_id=cliente_id,
                         nome=nome_categoria.strip(),
                         tipo=tipo_categoria
                     )

@@ -39,6 +39,22 @@ def criar_parcelamento(
     try:
         if qtd_parcelas <= 0:
             raise ValueError("A quantidade de parcelas deve ser maior que zero.")
+        
+        cursor.execute(
+            """
+            SELECT id
+            FROM carteira_parcelamento
+            WHERE cliente_id = %s;
+            """,
+            [cliente_id]
+        )
+
+        carteira_parcelamento = cursor.fetchone()
+
+        if not carteira_parcelamento:
+            raise ValueError("Carteira de parcelamentos não encontrada para este cliente.")
+
+        carteira_parcelamento_id = carteira_parcelamento[0]
 
         valor_total = Decimal(str(valor_total)).quantize(
             Decimal("0.01"),
@@ -120,33 +136,29 @@ def criar_parcelamento(
 
             nome_parcela = f"{nome} - Parcela {numero_parcela}/{qtd_parcelas}"
             referencia = f"{numero_parcela}/{qtd_parcelas}"
-
             cursor.execute(
                 """
                 INSERT INTO movimentacao (
                     cliente_id,
                     categoria_id,
-                    parcelamento_id,
-                    carteira_parcelamento_id,
                     valor,
                     tipo,
                     nome,
+                    data_movimentacao,
                     referencia,
-                    data_movimentacao
+                    parcelamento_id
                 )
-                VALUES (%s, %s, %s, %s, %s, 'parcela', %s, %s, %s)
-                RETURNING id;
+                VALUES (%s, %s, %s, 'parcela', %s, %s, %s, %s);
                 """,
-                (
+                [
                     cliente_id,
                     categoria_id,
-                    parcelamento_id,
-                    carteira_parcelamento_id,
                     valor_da_parcela,
-                    nome_parcela,
+                    nome,
+                    data_parcela,
                     referencia,
-                    data_parcela
-                )
+                    parcelamento_id
+                ]
             )
 
             movimentacao_id = cursor.fetchone()[0]

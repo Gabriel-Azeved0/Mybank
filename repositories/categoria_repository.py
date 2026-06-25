@@ -41,7 +41,7 @@ def listar_categorias(cliente_id):
             WHERE cliente_id = %s
             ORDER BY tipo, nome;
             """,
-            (cliente_id)
+            (cliente_id,)
         )
 
         return cursor.fetchall()
