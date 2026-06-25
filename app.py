@@ -6,13 +6,14 @@ import plotly.express as px
 
 from repositories.categoria_repository import listar_categorias_por_tipo, criar_categoria, listar_categorias, atualizar_categoria, excluir_categoria, listar_movimentacoes_por_categoria
 from repositories.movimentacao_repository import inserir_movimentacao_manual, listar_movimentacoes
-from repositories.cliente_repository import buscar_cliente_por_id
+from repositories.cliente_repository import buscar_cliente_por_id, registrar_cliente, autenticar_cliente
 from repositories.carteira_repository import buscar_saldos_cliente
 from repositories.meta_repository import criar_meta, listar_metas_cliente, aportar_valor_meta, retirar_valor_meta
 from repositories.parcelamento_repository import criar_parcelamento, listar_parcelamentos_cliente, listar_projecao_parcelas_cliente, adicionar_meses
 from repositories.conta_corrente_repository import criar_conta_recorrente, listar_contas_recorrentes_ativas, listar_contas_recorrentes_cliente, atualizar_conta_recorrente, desativar_conta_recorrente, excluir_conta_recorrente
 from repositories.orcamento_repository import criar_orcamento, listar_orcamentos_cliente, buscar_orcamento_por_categoria_mes, atualizar_orcamento, excluir_orcamento
 from repositories.relatorio_repository import receitas_despesas_por_mes, gastos_por_categoria, planejado_vs_real, projecao_parcelas_futuras, total_contas_recorrentes_ativas
+
 
 # =========================
 # CONFIGURAÇÃO DA PÁGINA
@@ -24,13 +25,18 @@ st.set_page_config(
     layout="wide"
 )
 
-
 # =========================
-# CLIENTE FIXO TEMPORÁRIO
+# CONTROLE DE SESSÃO
 # =========================
 
-cliente_id = 1
+if "logado" not in st.session_state:
+    st.session_state["logado"] = False
 
+if "cliente_id" not in st.session_state:
+    st.session_state["cliente_id"] = None
+
+if "cliente_nome" not in st.session_state:
+    st.session_state["cliente_nome"] = None
 
 # =========================
 # FUNÇÕES AUXILIARES
@@ -79,7 +85,7 @@ def carregar_orcamentos():
     return listar_orcamentos_cliente(cliente_id)
 
 def carregar_categorias():
-    return listar_categorias()
+    return listar_categorias(cliente_id)
 
 def carregar_receitas_despesas_por_mes(ano):
     return receitas_despesas_por_mes(cliente_id, ano)
@@ -110,6 +116,133 @@ def calcular_meses_restantes(data_fim):
     return max(1, math.ceil(dias_restantes / 30))
 
 # =========================
+# LOGIN / CADASTRO
+# =========================
+
+if not st.session_state["logado"]:
+    st.title("MyBank")
+    st.caption("Sistema de controle de gastos pessoais")
+
+    aba_login, aba_cadastro = st.tabs(["Login", "Cadastro"])
+
+    with aba_login:
+        st.subheader("Entrar na conta")
+
+        with st.form("form_login"):
+            email_login = st.text_input(
+                "E-mail",
+                placeholder="seuemail@email.com"
+            )
+
+            senha_login = st.text_input(
+                "Senha",
+                type="password"
+            )
+
+            botao_login = st.form_submit_button("Entrar")
+
+            if botao_login:
+                if not email_login.strip():
+                    st.error("Informe o e-mail.")
+
+                elif not senha_login:
+                    st.error("Informe a senha.")
+
+                else:
+                    try:
+                        cliente = autenticar_cliente(
+                            email=email_login,
+                            senha=senha_login
+                        )
+
+                        if cliente:
+                            st.session_state["logado"] = True
+                            st.session_state["cliente_id"] = cliente[0]
+                            st.session_state["cliente_nome"] = cliente[1]
+
+                            st.success("Login realizado com sucesso.")
+                            st.rerun()
+
+                        else:
+                            st.error("E-mail ou senha inválidos.")
+
+                    except Exception:
+                        st.error("Erro inesperado ao realizar login. Tente novamente.")
+
+    with aba_cadastro:
+        st.subheader("Criar nova conta")
+
+        with st.form("form_cadastro"):
+            nome_cadastro = st.text_input(
+                "Nome completo",
+                placeholder="Ex: Gabriel Azevedo"
+            )
+
+            email_cadastro = st.text_input(
+                "E-mail",
+                placeholder="seuemail@email.com"
+            )
+
+            telefone_cadastro = st.text_input(
+                "Telefone",
+                placeholder="Ex: 27999999999"
+            )
+
+            senha_cadastro = st.text_input(
+                "Senha",
+                type="password"
+            )
+
+            confirmar_senha = st.text_input(
+                "Confirmar senha",
+                type="password"
+            )
+
+            botao_cadastrar = st.form_submit_button("Cadastrar")
+
+            if botao_cadastrar:
+                if not nome_cadastro.strip():
+                    st.error("Informe o nome.")
+
+                elif not email_cadastro.strip():
+                    st.error("Informe o e-mail.")
+
+                elif not senha_cadastro:
+                    st.error("Informe a senha.")
+
+                elif len(senha_cadastro) < 6:
+                    st.error("A senha deve ter pelo menos 6 caracteres.")
+
+                elif senha_cadastro != confirmar_senha:
+                    st.error("As senhas não conferem.")
+
+                else:
+                    try:
+                        novo_cliente_id = registrar_cliente(
+                            nome=nome_cadastro,
+                            email=email_cadastro,
+                            senha=senha_cadastro,
+                            telefone=telefone_cadastro
+                        )
+
+                        st.session_state["logado"] = True
+                        st.session_state["cliente_id"] = novo_cliente_id
+                        st.session_state["cliente_nome"] = nome_cadastro
+
+                        st.success("Cadastro realizado com sucesso.")
+                        st.rerun()
+
+                    except Exception as erro:
+                        st.error(
+                            "Erro ao cadastrar cliente. Verifique se este e-mail já está cadastrado."
+                        )
+                        st.exception(erro)
+
+    st.stop()
+
+cliente_id = st.session_state["cliente_id"]
+
+# =========================
 # MENU LATERAL
 # =========================
 
@@ -130,8 +263,15 @@ pagina = st.sidebar.radio(
 )
 
 st.sidebar.divider()
-st.sidebar.caption("Modo desenvolvimento")
-st.sidebar.code(f"cliente_id = {cliente_id}")
+st.sidebar.caption("Usuário logado")
+st.sidebar.write(st.session_state["cliente_nome"])
+st.sidebar.caption(f"cliente_id = {cliente_id}")
+
+if st.sidebar.button("Sair"):
+    st.session_state["logado"] = False
+    st.session_state["cliente_id"] = None
+    st.session_state["cliente_nome"] = None
+    st.rerun()
 
 
 # =========================
@@ -255,7 +395,7 @@ elif pagina == "Movimentações":
         format_func=lambda x: "Receita" if x == "receita" else "Despesa"
     )
 
-    categorias = listar_categorias_por_tipo(tipo)
+    categorias = listar_categorias_por_tipo(cliente_id, tipo)
 
     with st.form("form_nova_movimentacao"):
         col1, col2 = st.columns(2)
@@ -813,7 +953,7 @@ elif pagina == "Parcelamentos":
                 value=date.today()
             )
 
-            categorias = listar_categorias_por_tipo("despesa")
+            categorias = listar_categorias_por_tipo(cliente_id, "despesa")
 
             if categorias:
                 opcoes_categorias = {
@@ -1074,7 +1214,7 @@ elif pagina == "Contas recorrentes":
             else:
                 data_fim = None
 
-            categorias = listar_categorias_por_tipo("despesa")
+            categorias = listar_categorias_por_tipo(cliente_id, "despesa")
 
             if categorias:
                 opcoes_categorias = {
@@ -1379,7 +1519,7 @@ elif pagina == "Orçamento mensal":
         col1, col2 = st.columns(2)
 
         with col1:
-            categorias = listar_categorias_por_tipo("despesa")
+            categorias = listar_categorias_por_tipo(cliente_id, "despesa")
 
             if categorias:
                 opcoes_categorias = {
@@ -2140,7 +2280,7 @@ elif pagina == "Categorias":
         key="tipo_filtro_categoria"
     )
 
-    categorias_filtradas = listar_categorias_por_tipo(tipo_filtro_categoria)
+    categorias_filtradas = listar_categorias_por_tipo(cliente_id, tipo_filtro_categoria)
 
     if categorias_filtradas:
         opcoes_categorias_filtro = {
@@ -2269,6 +2409,7 @@ elif pagina == "Categorias":
                     else:
                         try:
                             atualizar_categoria(
+                                cliente_id= cliente_id,
                                 id_categoria=categoria_id_atual,
                                 nome=novo_nome.strip(),
                                 tipo=novo_tipo
@@ -2300,7 +2441,7 @@ elif pagina == "Categorias":
                     st.warning("Marque a confirmação antes de excluir.")
                 else:
                     try:
-                        excluir_categoria(categoria_id_atual)
+                        excluir_categoria(cliente_id, categoria_id_atual)
 
                         st.success("Categoria excluída com sucesso.")
                         st.rerun()

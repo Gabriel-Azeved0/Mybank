@@ -9,9 +9,20 @@ CREATE TABLE cliente (
 
 CREATE TABLE categoria (
     id SERIAL PRIMARY KEY,
+    cliente_id INTEGER NOT NULL,
     nome VARCHAR(100) NOT NULL,
-    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('receita', 'despesa')),
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    tipo VARCHAR(20) NOT NULL,
+
+    CONSTRAINT fk_categoria_cliente
+        FOREIGN KEY (cliente_id)
+        REFERENCES cliente(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT chk_tipo_categoria
+        CHECK (tipo IN ('receita', 'despesa')),
+
+    CONSTRAINT uk_categoria_cliente_nome_tipo
+        UNIQUE (cliente_id, nome, tipo)
 );
 
 CREATE TABLE carteira_cliente (

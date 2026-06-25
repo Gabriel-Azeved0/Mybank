@@ -1,18 +1,18 @@
 from database.connection import get_connection
 
 
-def criar_categoria(nome, tipo):
+def criar_categoria(cliente_id, nome, tipo):
     conn = get_connection()
     cursor = conn.cursor()
 
     try:
         cursor.execute(
             """
-            INSERT INTO categoria (nome, tipo)
-            VALUES (%s, %s)
+            INSERT INTO categoria (cliente_id, nome, tipo)
+            VALUES (%s, %s, %s)
             RETURNING id;
             """,
-            (nome, tipo)
+            (cliente_id, nome, tipo)
         )
 
         categoria_id = cursor.fetchone()[0]
@@ -29,7 +29,7 @@ def criar_categoria(nome, tipo):
         conn.close()
 
 
-def listar_categorias():
+def listar_categorias(cliente_id):
     conn = get_connection()
     cursor = conn.cursor()
 
@@ -38,8 +38,10 @@ def listar_categorias():
             """
             SELECT id, nome, tipo
             FROM categoria
-            ORDER BY tipo, nome
-            """
+            WHERE cliente_id = %s
+            ORDER BY tipo, nome;
+            """,
+            (cliente_id)
         )
 
         return cursor.fetchall()
@@ -49,7 +51,30 @@ def listar_categorias():
         conn.close()
 
 
-def atualizar_categoria(id_categoria, nome, tipo):
+def listar_categorias_por_tipo(cliente_id, tipo):
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            """
+            SELECT id, nome, tipo
+            FROM categoria
+            WHERE cliente_id = %s
+              AND tipo = %s
+            ORDER BY nome;
+            """,
+            (cliente_id, tipo)
+        )
+
+        return cursor.fetchall()
+
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def atualizar_categoria(cliente_id, id_categoria, nome, tipo):
     conn = get_connection()
     cursor = conn.cursor()
 
@@ -59,9 +84,10 @@ def atualizar_categoria(id_categoria, nome, tipo):
             UPDATE categoria
             SET nome = %s,
                 tipo = %s
-            WHERE id = %s;
+            WHERE id = %s
+              AND cliente_id = %s;
             """,
-            (nome, tipo, id_categoria)
+            (nome, tipo, id_categoria, cliente_id)
         )
 
         conn.commit()
@@ -75,9 +101,8 @@ def atualizar_categoria(id_categoria, nome, tipo):
         cursor.close()
         conn.close()
 
-    
 
-def excluir_categoria(id_categoria):
+def excluir_categoria(cliente_id, id_categoria):
     conn = get_connection()
     cursor = conn.cursor()
 
@@ -85,9 +110,10 @@ def excluir_categoria(id_categoria):
         cursor.execute(
             """
             DELETE FROM categoria
-            WHERE id = %s;
+            WHERE id = %s
+              AND cliente_id = %s;
             """,
-            (id_categoria,)
+            (id_categoria, cliente_id)
         )
 
         conn.commit()
@@ -101,7 +127,8 @@ def excluir_categoria(id_categoria):
         cursor.close()
         conn.close()
 
-def buscar_categoria_por_nome_tipo(nome, tipo):
+
+def buscar_categoria_por_nome_tipo(cliente_id, nome, tipo):
     conn = get_connection()
     cursor = conn.cursor()
 
@@ -110,10 +137,11 @@ def buscar_categoria_por_nome_tipo(nome, tipo):
             """
             SELECT id, nome, tipo
             FROM categoria
-            WHERE nome = %s
+            WHERE cliente_id = %s
+              AND nome = %s
               AND tipo = %s;
             """,
-            (nome, tipo)
+            (cliente_id, nome, tipo)
         )
 
         return cursor.fetchone()
@@ -122,26 +150,6 @@ def buscar_categoria_por_nome_tipo(nome, tipo):
         cursor.close()
         conn.close()
 
-def listar_categorias_por_tipo(tipo):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    try:
-        cursor.execute(
-            """
-            SELECT id, nome, tipo
-            FROM categoria
-            WHERE tipo = %s
-            ORDER BY nome;
-            """,
-            (tipo,)
-        )
-
-        return cursor.fetchall()
-
-    finally:
-        cursor.close()
-        conn.close()
 
 def listar_movimentacoes_por_categoria(cliente_id, categoria_id):
     conn = get_connection()
@@ -158,11 +166,14 @@ def listar_movimentacoes_por_categoria(cliente_id, categoria_id):
                 m.data_movimentacao,
                 m.referencia
             FROM movimentacao m
+            INNER JOIN categoria c
+                ON c.id = m.categoria_id
             WHERE m.cliente_id = %s
               AND m.categoria_id = %s
+              AND c.cliente_id = %s
             ORDER BY m.data_movimentacao DESC, m.id DESC;
             """,
-            (cliente_id, categoria_id)
+            (cliente_id, categoria_id, cliente_id)
         )
 
         return cursor.fetchall()
