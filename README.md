@@ -93,15 +93,39 @@ DB_PORT=5432
 
 ### 7. Criar as tabelas no banco
 
-Execute o script SQL do projeto no PostgreSQL, caso o banco ainda não esteja criado.
+Antes de executar a aplicação, é necessário criar a estrutura do banco de dados no PostgreSQL.
 
-Exemplo:
+O script de criação das tabelas está localizado em:
 
-```bash
-psql -h seu_host -U seu_usuario -d seu_banco -f schema.sql
+```text
+database/schema.sql
 ```
 
+Execute o script no banco configurado no arquivo `.env`.
+
+Exemplo genérico usando `psql`:
+
+```bash
+psql -h seu_host -p sua_porta -U seu_usuario -d seu_banco -f database/schema.sql
+```
+
+No Windows PowerShell, caso o comando `psql` não esteja configurado no PATH, é possível usar o caminho completo do executável:
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h seu_host -p sua_porta -U seu_usuario -d seu_banco -f database\schema.sql
+```
+
+Caso o banco PostgreSQL remoto exija conexão com SSL, execute antes:
+
+```powershell
+$env:PGSSLMODE="require"
+```
+
+Depois rode o comando com o `psql`.
+
 Também é possível executar o script diretamente por uma ferramenta gráfica, como DBeaver ou pgAdmin.
+
+> Atenção: caso o bloco de `DROP TABLE` esteja descomentado no início do arquivo `database/schema.sql`, todas as tabelas existentes serão apagadas e recriadas. Use essa opção apenas quando desejar zerar o banco de dados.
 
 ### 8. Executar a aplicação
 
@@ -119,22 +143,24 @@ Mybank/
 ├── requirements.txt
 ├── .gitignore
 ├── database/
-│   └── connection.py
-├── repositories/
-│   ├── cliente_repository.py
-│   ├── categoria_repository.py
-│   ├── movimentacao_repository.py
-│   ├── meta_repository.py
-│   ├── parcelamento_repository.py
-│   ├── conta_recorrente_repository.py
-│   ├── orcamento_repository.py
-│   └── relatorio_repository.py
-└── schema.sql
+│   ├── connection.py
+│   └── schema.sql
+└── repositories/
+    ├── cliente_repository.py
+    ├── categoria_repository.py
+    ├── movimentacao_repository.py
+    ├── meta_repository.py
+    ├── parcelamento_repository.py
+    ├── conta_recorrente_repository.py
+    ├── orcamento_repository.py
+    └── relatorio_repository.py
 ```
 
 ## Observações
 
 O projeto utiliza conexão com banco de dados PostgreSQL. Para executar corretamente, é necessário configurar as variáveis de ambiente de acordo com o banco utilizado.
+
+O arquivo `database/schema.sql` centraliza a criação da estrutura do banco. O bloco de limpeza com `DROP TABLE` deve permanecer comentado durante o uso normal da aplicação e só deve ser descomentado quando for necessário reinicializar completamente o banco.
 
 Caso o executável do Streamlit esteja bloqueado no Windows, utilize:
 

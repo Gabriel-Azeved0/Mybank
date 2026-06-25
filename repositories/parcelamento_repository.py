@@ -141,23 +141,26 @@ def criar_parcelamento(
                 INSERT INTO movimentacao (
                     cliente_id,
                     categoria_id,
+                    parcelamento_id,
+                    carteira_parcelamento_id,
                     valor,
                     tipo,
                     nome,
                     data_movimentacao,
-                    referencia,
-                    parcelamento_id
+                    referencia
                 )
-                VALUES (%s, %s, %s, 'parcela', %s, %s, %s, %s);
+                VALUES (%s, %s, %s, %s, %s, 'parcela', %s, %s, %s)
+                RETURNING id;
                 """,
-                [
+                [   
                     cliente_id,
                     categoria_id,
+                    parcelamento_id,
+                    carteira_parcelamento_id,
                     valor_da_parcela,
-                    nome,
+                    nome_parcela,
                     data_parcela,
-                    referencia,
-                    parcelamento_id
+                    referencia 
                 ]
             )
 
